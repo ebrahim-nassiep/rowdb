@@ -1,0 +1,9 @@
+.venv
+__pycache__
+*.pyc
+.osint_cache.json
+osint_log.json
+.git
+.gitignore
+*.zip
+test_report.pdf

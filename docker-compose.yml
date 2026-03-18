@@ -1,0 +1,57 @@
+services:
+  supertokens:
+    image: registry.supertokens.io/supertokens/supertokens-postgresql:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3567:3567"
+    environment:
+      POSTGRESQL_CONNECTION_URI: "postgresql://supertokens:supertokens@db:5432/supertokens"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:3567/hello || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: supertokens
+      POSTGRES_PASSWORD: supertokens
+      POSTGRES_DB: supertokens
+    volumes:
+      - st_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supertokens"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  app:
+    build: .
+    ports:
+      - "8788:8788"
+    depends_on:
+      supertokens:
+        condition: service_healthy
+    environment:
+      SUPERTOKENS_CONNECTION_URI: http://supertokens:3567
+      APP_DOMAIN: ${APP_DOMAIN:-http://localhost:8788}
+      API_DOMAIN: ${API_DOMAIN:-http://localhost:8788}
+      AD_CLIENT_ID: ${AD_CLIENT_ID:-}
+      AD_CLIENT_SECRET: ${AD_CLIENT_SECRET:-}
+      AD_DIRECTORY_ID: ${AD_DIRECTORY_ID:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@row-osint.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-changeme123}
+      BRAVE_API_KEY: ${BRAVE_API_KEY:-}
+      HUNTER_API_KEY: ${HUNTER_API_KEY:-}
+    volumes:
+      - app_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  st_pgdata:
+  app_data:

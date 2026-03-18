@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROW Member OSINT Dashboard</title>
+<style>
+:root{
+  --bg:#0b0e17;--card:#111827;--card2:#1a2234;--accent:#6366f1;
+  --highlight:#f43f5e;--green:#10b981;--amber:#f59e0b;--cyan:#06b6d4;
+  --text:#e2e8f0;--muted:#64748b;--border:#1e293b;--input:#0f172a;
+  --row-hover:#1e1b4b;--selected:#312e81;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+
+.header{background:linear-gradient(135deg,#1e1b4b 0%,#0f172a 100%);padding:18px 28px;display:flex;align-items:center;gap:16px;border-bottom:2px solid var(--accent)}
+.header h1{font-size:20px;font-weight:700;letter-spacing:-.3px}
+.header h1 span{color:var(--highlight)}
+.header .stats{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+.stat{background:var(--input);padding:5px 14px;border-radius:16px;font-size:12px;color:var(--muted)}
+.stat b{color:var(--text)}
+
+.filters{display:flex;gap:10px;padding:14px 28px;flex-wrap:wrap;background:var(--card);border-bottom:1px solid var(--border)}
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg label{font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.6px;font-weight:600}
+.fg input,.fg select{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 11px;font-size:13px;outline:none;transition:border .2s}
+.fg input:focus,.fg select:focus{border-color:var(--accent)}
+.fg input{width:300px}
+.fg select{min-width:140px}
+.btn{padding:7px 16px;border-radius:6px;border:1px solid var(--border);background:var(--card2);color:var(--text);cursor:pointer;font-size:12px;font-weight:600;transition:all .15s}
+.btn:hover{background:var(--accent);border-color:var(--accent)}
+
+.main{display:flex;height:calc(100vh - 130px)}
+
+.table-pane{flex:1;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead{position:sticky;top:0;z-index:2}
+th{background:var(--card2);padding:9px 12px;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap;border-bottom:2px solid var(--accent)}
+th:hover{color:var(--text)}
+th .arr{font-size:9px;margin-left:3px;color:var(--accent)}
+td{padding:7px 12px;border-bottom:1px solid var(--border);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr:hover td{background:var(--row-hover)}
+tr.sel td{background:var(--selected)}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600}
+.b-full{background:#064e3b;color:#6ee7b7}
+.b-sub{background:#713f12;color:#fcd34d}
+.b-other{background:#312e81;color:#a5b4fc}
+.empty{text-align:center;padding:50px;color:var(--muted)}
+
+/* Sidebar */
+.sidebar{width:400px;background:var(--card);border-left:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column}
+.sidebar.closed{width:0;overflow:hidden;border:none}
+.side-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.side-header h2{font-size:14px;font-weight:700}
+.side-header .dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.target-info{padding:16px 18px;border-bottom:1px solid var(--border)}
+.target-info .name{font-size:16px;font-weight:700;margin-bottom:2px}
+.target-info .title{color:var(--amber);font-size:12px;margin-bottom:4px}
+.target-info .company{color:var(--cyan);font-size:13px}
+.target-info .meta{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.5}
+.target-info .desc{color:var(--muted);font-size:11px;margin-top:8px;line-height:1.5;white-space:normal}
+.target-info .outreach{color:var(--green);font-size:11px;margin-top:8px;line-height:1.5;white-space:normal;padding:8px;background:rgba(16,185,129,.08);border-radius:6px;border:1px solid rgba(16,185,129,.2)}
+.outreach-label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--green);font-weight:700;margin-bottom:4px}
+
+.osint-cat{padding:12px 18px;border-bottom:1px solid var(--border)}
+.osint-cat h3{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.6px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.osint-cat h3 .icon{font-size:14px}
+.osint-links{display:flex;flex-wrap:wrap;gap:6px}
+.osint-btn{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;background:var(--card2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:11px;cursor:pointer;transition:all .15s;text-decoration:none}
+.osint-btn:hover{background:var(--accent);border-color:var(--accent);text-decoration:none}
+.osint-btn.email-btn:hover{background:#0e7490}
+.osint-btn.social-btn:hover{background:#7c3aed}
+.osint-btn.search-btn:hover{background:#059669}
+.osint-btn.domain-btn:hover{background:#d97706}
+.osint-btn.direct-btn{background:#064e3b;border-color:#10b981}
+.osint-btn.direct-btn:hover{background:#10b981}
+.no-target{padding:40px 18px;text-align:center;color:var(--muted);font-size:13px}
+
+/* Deep Research Section */
+.research-section{padding:12px 18px;border-top:2px solid var(--accent)}
+.research-header{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;margin-bottom:8px}
+.research-header h3{font-size:12px;text-transform:uppercase;color:var(--amber);letter-spacing:.6px;display:flex;align-items:center;gap:6px}
+.research-header .toggle{font-size:18px;color:var(--muted);transition:transform .2s}
+.research-header .toggle.open{transform:rotate(180deg)}
+.research-body{display:none}
+.research-body.open{display:block}
+.research-actions{display:flex;gap:6px;margin-bottom:8px}
+.research-actions .btn{font-size:11px;padding:5px 12px}
+.btn-save{background:#064e3b;border-color:#10b981;color:#6ee7b7}
+.btn-save:hover{background:#10b981;color:#fff}
+.btn-clear{background:#7f1d1d;border-color:#ef4444;color:#fca5a5}
+.btn-clear:hover{background:#ef4444;color:#fff}
+.btn-paste{background:#312e81;border-color:#6366f1;color:#a5b4fc}
+.btn-paste:hover{background:#6366f1;color:#fff}
+.research-textarea{width:100%;min-height:200px;max-height:60vh;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:12px;font-family:inherit;line-height:1.6;resize:vertical;outline:none;transition:border .2s}
+.research-textarea:focus{border-color:var(--amber)}
+.research-preview{font-size:12px;line-height:1.6;color:var(--text);padding:10px;background:var(--input);border-radius:6px;max-height:60vh;overflow-y:auto;white-space:pre-wrap;word-wrap:break-word}
+.research-preview h1,.research-preview h2,.research-preview h3{color:var(--amber);margin:12px 0 6px}
+.research-preview table{border-collapse:collapse;width:100%;margin:8px 0;font-size:11px}
+.research-preview th,.research-preview td{border:1px solid var(--border);padding:4px 8px;text-align:left}
+.research-preview th{background:var(--card2);color:var(--cyan)}
+.research-status{font-size:11px;color:var(--green);margin-top:6px;opacity:0;transition:opacity .3s}
+.research-status.show{opacity:1}
+.research-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600;background:#713f12;color:#fcd34d;margin-left:8px}
+.research-badge.has-data{background:#064e3b;color:#6ee7b7}
+.research-wordcount{font-size:10px;color:var(--muted);margin-top:4px}
+
+.toggle-sidebar{position:fixed;right:0;top:50%;transform:translateY(-50%);background:var(--accent);color:#fff;border:none;padding:8px 4px;border-radius:6px 0 0 6px;cursor:pointer;font-size:14px;z-index:10;writing-mode:vertical-lr}
+
+/* Login overlay */
+.login-overlay{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center}
+.login-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:40px;width:380px;text-align:center}
+.login-box h1{font-size:22px;margin-bottom:4px;color:var(--accent)}
+.login-box p{color:var(--muted);font-size:12px;margin-bottom:24px}
+.login-box .fg{text-align:left;margin-bottom:12px}
+.login-box input{width:100%;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:13px;outline:none}
+.login-box input:focus{border-color:var(--accent)}
+.login-box .btn-login{width:100%;padding:10px;font-size:14px;font-weight:600;background:var(--accent);border:none;color:#fff;border-radius:6px;cursor:pointer;margin-top:8px}
+.login-box .btn-login:hover{opacity:.9}
+.login-box .btn-ad{width:100%;padding:10px;font-size:13px;font-weight:600;background:#1a73e8;border:none;color:#fff;border-radius:6px;cursor:pointer;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:8px}
+.login-box .btn-ad:hover{opacity:.9}
+.login-box .divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--muted);font-size:11px}
+.login-box .divider::before,.login-box .divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.login-error{color:var(--highlight);font-size:12px;margin-top:8px}
+
+/* Pending approval banner */
+.pending-banner{background:#713f12;color:#fcd34d;padding:16px;text-align:center;font-size:14px;font-weight:600}
+
+/* Admin panel */
+.admin-panel{background:var(--card2);border:1px solid var(--border);border-radius:8px;margin:12px 28px;padding:16px}
+.admin-panel h3{font-size:13px;color:var(--amber);margin-bottom:12px}
+.admin-panel table{width:100%;font-size:12px}
+.admin-panel td{padding:6px 8px;border-bottom:1px solid var(--border)}
+.admin-panel .btn-approve{background:#064e3b;border-color:#10b981;color:#6ee7b7;padding:4px 10px;font-size:11px;border-radius:4px;cursor:pointer;border:1px solid}
+.admin-panel .btn-approve:hover{background:#10b981;color:#fff}
+.admin-panel .btn-reject{background:#7f1d1d;border-color:#ef4444;color:#fca5a5;padding:4px 10px;font-size:11px;border-radius:4px;cursor:pointer;border:1px solid}
+.admin-panel .btn-reject:hover{background:#ef4444;color:#fff}
+
+/* User badge in header */
+.user-badge{display:flex;align-items:center;gap:8px;margin-left:16px}
+.user-badge .role{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600}
+.role-admin{background:#7c3aed;color:#e9d5ff}
+.role-user{background:#064e3b;color:#6ee7b7}
+.btn-logout{background:transparent;border:1px solid var(--border);color:var(--muted);padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px}
+.btn-logout:hover{border-color:var(--highlight);color:var(--highlight)}
+
+/* Import CSV Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;display:none;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:28px;width:500px;max-width:90vw}
+.modal h2{font-size:16px;margin-bottom:16px;color:var(--accent)}
+.modal .close{float:right;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0 4px}
+.modal .close:hover{color:var(--highlight)}
+.modal label{font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.6px;font-weight:600;display:block;margin-bottom:4px}
+.modal .field{margin-bottom:14px}
+.modal select{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;font-size:13px;width:100%}
+.modal .drop-zone{border:2px dashed var(--border);border-radius:8px;padding:30px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;transition:border-color .2s}
+.modal .drop-zone:hover,.modal .drop-zone.dragover{border-color:var(--accent);color:var(--text)}
+.modal .drop-zone input{display:none}
+.modal .file-name{margin-top:8px;color:var(--cyan);font-size:12px}
+.modal .template-link{font-size:11px;color:var(--cyan);margin-top:8px;display:inline-block}
+.modal .import-status{margin-top:12px;font-size:12px;padding:8px;border-radius:6px;display:none}
+.modal .import-status.success{display:block;background:#064e3b;color:#6ee7b7}
+.modal .import-status.error{display:block;background:#7f1d1d;color:#fca5a5}
+.btn-import{background:var(--accent);border:none;color:#fff;padding:10px 20px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;width:100%;margin-top:8px}
+.btn-import:hover{opacity:.9}
+.btn-import:disabled{opacity:.4;cursor:not-allowed}
+</style>
+</head>
+<body>
+
+<!-- Login Overlay -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <h1>ROW OSINT</h1>
+    <p>Member Intelligence Dashboard</p>
+    <form onsubmit="doLogin(event)">
+      <div class="fg"><label>Email</label><input type="email" id="loginEmail" placeholder="admin@row-osint.local" required></div>
+      <div class="fg"><label>Password</label><input type="password" id="loginPassword" placeholder="Password" required></div>
+      <button type="submit" class="btn-login">Sign In</button>
+    </form>
+    <div class="divider">or</div>
+    <button class="btn-ad" onclick="doADLogin()" id="adLoginBtn" style="display:none">
+      <svg width="18" height="18" viewBox="0 0 21 21"><path fill="#fff" d="M0 0h10v10H0zm11 0h10v10H11zM0 11h10v10H0zm11 0h10v10H11z"/></svg>
+      Sign in with Microsoft
+    </button>
+    <div class="login-error" id="loginError"></div>
+  </div>
+</div>
+
+<!-- Pending Approval Banner -->
+<div class="pending-banner" id="pendingBanner" style="display:none">
+  Your account is awaiting admin approval. You'll be able to access the dashboard once approved.
+</div>
+
+<div class="header">
+  <h1>ROW Member <span>OSINT</span> Dashboard</h1>
+  <div class="stats">
+    <div class="stat">Total: <b id="totalCount">0</b></div>
+    <div class="stat">With Email: <b id="emailCount">0</b></div>
+    <div class="stat">With LinkedIn: <b id="linkedinCount">0</b></div>
+    <div class="stat">With Website: <b id="websiteCount">0</b></div>
+  </div>
+  <div class="user-badge" id="userBadge" style="display:none">
+    <span class="role" id="userRole"></span>
+    <button class="btn-logout" onclick="doLogout()">Logout</button>
+  </div>
+</div>
+
+<!-- Admin Panel (shown for admins) -->
+<div class="admin-panel" id="adminPanel" style="display:none">
+  <h3>Pending User Approvals</h3>
+  <div id="pendingUsersContent">No pending approvals</div>
+</div>
+
+<div class="filters">
+  <div class="fg" style="flex:2">
+    <label>Search</label>
+    <input type="text" id="search" placeholder="Company, contact, email, segment, description..." autofocus>
+  </div>
+  <div class="fg"><label>Country</label><select id="country"><option value="">All</option></select></div>
+  <div class="fg"><label>Status</label><select id="status"><option value="">All</option></select></div>
+  <div class="fg" style="justify-content:flex-end">
+    <label>&nbsp;</label>
+    <div style="display:flex;gap:6px">
+      <button class="btn" onclick="openImportModal()">Import CSV</button>
+      <button class="btn" onclick="exportCSV()">Export CSV</button>
+      <button class="btn" style="background:#7f1d1d;border-color:#ef4444" onclick="exportPDF()">Export PDF (All)</button>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="table-pane">
+    <table>
+      <thead><tr>
+        <th data-col="company">Company<span class="arr"></span></th>
+        <th data-col="country">Country<span class="arr"></span></th>
+        <th data-col="hq_location">HQ<span class="arr"></span></th>
+        <th data-col="market_segment">Segment<span class="arr"></span></th>
+        <th data-col="contact_name">Contact<span class="arr"></span></th>
+        <th data-col="contact_title">Title<span class="arr"></span></th>
+        <th data-col="contact_email">Email<span class="arr"></span></th>
+        <th data-col="website">Website<span class="arr"></span></th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="sidebar" id="sidebar">
+    <div class="side-header">
+      <div class="dot"></div>
+      <h2>OSINT Lookup</h2>
+    </div>
+    <div id="osintContent">
+      <div class="no-target">Select a member row to begin OSINT lookup</div>
+    </div>
+  </div>
+</div>
+
+<button class="toggle-sidebar" onclick="toggleSidebar()">OSINT</button>
+
+<!-- Import CSV Modal -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal">
+    <button class="close" onclick="closeImportModal()">&times;</button>
+    <h2>Import CSV</h2>
+    <div class="field">
+      <label>Import Mode</label>
+      <select id="importMode">
+        <option value="append">Append — add rows to existing data</option>
+        <option value="replace">Replace — clear all existing data first</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>CSV File</label>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('csvFile').click()">
+        Drop CSV file here or click to browse
+        <input type="file" id="csvFile" accept=".csv">
+      </div>
+      <div class="file-name" id="fileName"></div>
+    </div>
+    <div class="field" style="font-size:11px;color:var(--muted);line-height:1.6">
+      <b>Expected columns:</b> Company, Status, Country, Website, HQ Location, Market Segment, Contact Name, Contact Title, Contact Email, LinkedIn, Description, Outreach Angle, Deep Research
+      <br><a class="template-link" href="/api/csv-template" download>Download blank template CSV</a>
+    </div>
+    <button class="btn-import" id="importBtn" onclick="doImport()" disabled>Import</button>
+    <div class="import-status" id="importStatus"></div>
+  </div>
+</div>
+
+<script>
+let authState = { authenticated: false, is_admin: false, is_approved: false, roles: [] };
+
+async function checkAuth() {
+  try {
+    const r = await fetch('/api/auth-status', { credentials: 'include' });
+    if (r.ok) {
+      authState = await r.json();
+      if (authState.authenticated) {
+        document.getElementById('loginOverlay').style.display = 'none';
+        document.getElementById('userBadge').style.display = 'flex';
+        const roleEl = document.getElementById('userRole');
+        if (authState.is_admin) {
+          roleEl.textContent = 'ADMIN';
+          roleEl.className = 'role role-admin';
+          loadPendingUsers();
+          document.getElementById('adminPanel').style.display = 'block';
+        } else {
+          roleEl.textContent = 'USER';
+          roleEl.className = 'role role-user';
+        }
+        if (!authState.is_approved) {
+          document.getElementById('pendingBanner').style.display = 'block';
+        }
+        return true;
+      }
+    }
+  } catch(e) {}
+  // Not authenticated — show login, but still load data for dev/local mode
+  document.getElementById('loginOverlay').style.display = 'none';
+  return false;
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value;
+  const password = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = '';
+
+  try {
+    const r = await fetch('/auth/signin', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'include',
+      body: JSON.stringify({ formFields: [
+        { id: 'email', value: email },
+        { id: 'password', value: password }
+      ]})
+    });
+    const data = await r.json();
+    if (data.status === 'OK') {
+      window.location.reload();
+    } else if (data.status === 'WRONG_CREDENTIALS_ERROR') {
+      errEl.textContent = 'Invalid email or password';
+    } else {
+      errEl.textContent = data.message || 'Login failed';
+    }
+  } catch(err) {
+    // SuperTokens not running — allow direct access (dev mode)
+    document.getElementById('loginOverlay').style.display = 'none';
+  }
+}
+
+function doADLogin() {
+  window.location.href = '/auth/authorisationurl?thirdPartyId=active-directory';
+}
+
+async function doLogout() {
+  try {
+    await fetch('/auth/signout', { method: 'POST', credentials: 'include' });
+  } catch(e) {}
+  window.location.reload();
+}
+
+async function loadPendingUsers() {
+  try {
+    const r = await fetch('/api/admin/pending-users', { credentials: 'include' });
+    if (r.ok) {
+      const users = await r.json();
+      const el = document.getElementById('pendingUsersContent');
+      if (users.length === 0) {
+        el.textContent = 'No pending approvals';
+        return;
+      }
+      el.innerHTML = '<table>' + users.map(u => `<tr>
+        <td>${esc(u.email)}</td>
+        <td>${u.created_at || ''}</td>
+        <td>
+          <button class="btn-approve" onclick="approveUser('${u.user_id}')">Approve</button>
+          <button class="btn-reject" onclick="rejectUser('${u.user_id}')">Reject</button>
+        </td>
+      </tr>`).join('') + '</table>';
+    }
+  } catch(e) {}
+}
+
+async function approveUser(userId) {
+  await fetch('/api/admin/approve-user', {
+    method: 'POST', credentials: 'include',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({user_id: userId})
+  });
+  loadPendingUsers();
+}
+
+async function rejectUser(userId) {
+  if (!confirm('Reject this user?')) return;
+  await fetch('/api/admin/reject-user', {
+    method: 'POST', credentials: 'include',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({user_id: userId})
+  });
+  loadPendingUsers();
+}
+
+// Check auth on load, but don't block the app if SuperTokens isn't running
+checkAuth().catch(() => {
+  document.getElementById('loginOverlay').style.display = 'none';
+});
+
+let data = [], sortCol=null, sortAsc=true, selectedIdx=-1;
+
+async function loadFilters() {
+  const r = await fetch('/api/filters');
+  const f = await r.json();
+  fillSel('country', f.countries);
+  fillSel('status', f.statuses);
+}
+
+async function search() {
+  const params = new URLSearchParams();
+  const q = document.getElementById('search').value;
+  const country = document.getElementById('country').value;
+  const status = document.getElementById('status').value;
+  if (q) params.set('q', q);
+  if (country) params.set('country', country);
+  if (status) params.set('status', status);
+
+  const r = await fetch('/api/search?' + params.toString());
+  data = await r.json();
+  selectedIdx = -1;
+  render();
+  updateStats();
+}
+
+function updateStats() {
+  document.getElementById('totalCount').textContent = data.length;
+  document.getElementById('emailCount').textContent = data.filter(m=>m.contact_email).length;
+  document.getElementById('linkedinCount').textContent = data.filter(m=>m.linkedin).length;
+  document.getElementById('websiteCount').textContent = data.filter(m=>m.website).length;
+}
+
+function fillSel(id, vals) {
+  const s = document.getElementById(id);
+  // clear existing options except the first one
+  s.options.length = 1;
+  vals.forEach(v => { const o = document.createElement('option'); o.value=v; o.textContent=v; s.appendChild(o); });
+}
+
+function render() {
+  const t = document.getElementById('tbody');
+  if (!data.length) { t.innerHTML='<tr><td colspan="8" class="empty">No results</td></tr>'; return; }
+  t.innerHTML = data.map((m,i) => `
+    <tr onclick="selectRow(${i})" class="${i===selectedIdx?'sel':''}">
+      <td><b>${esc(m.company)}</b></td>
+      <td>${esc(m.country)}</td>
+      <td>${esc(m.hq_location)}</td>
+      <td title="${esc(m.market_segment)}">${esc(m.market_segment)}</td>
+      <td>${esc(m.contact_name)}</td>
+      <td>${esc(m.contact_title)}</td>
+      <td>${m.contact_email?'<a href="mailto:'+esc(m.contact_email)+'">'+esc(m.contact_email)+'</a>':''}</td>
+      <td>${m.website?'<a href="'+esc(m.website)+'" target="_blank">'+esc(m.website).replace(/https?:\/\//,'')+'</a>':''}</td>
+    </tr>`).join('');
+}
+
+function selectRow(i) {
+  selectedIdx = i;
+  render();
+  showOSINT(data[i]);
+}
+
+function showOSINT(m) {
+  const name = m.contact_name || '';
+  const company = m.company || '';
+  const email = m.contact_email || '';
+  const domain = email ? email.split('@')[1] : (m.website ? m.website.replace(/https?:\/\//, '').replace(/\/.*/, '') : '');
+  const nameQ = encodeURIComponent(name);
+  const companyQ = encodeURIComponent(company);
+  const emailQ = encodeURIComponent(email);
+  const domainQ = encodeURIComponent(domain);
+  const nameCompQ = encodeURIComponent(name + ' ' + company);
+
+  let html = `<div class="target-info">
+    <div class="name">${esc(name) || 'No Contact'}</div>
+    ${m.contact_title ? '<div class="title">'+esc(m.contact_title)+'</div>' : ''}
+    <div class="company">${esc(company)}</div>
+    <div class="meta">${esc(m.country)} ${m.hq_location?'&bull; '+esc(m.hq_location):''}
+    ${email?'<br>'+esc(email):''}
+    ${m.website?'<br><a href="'+esc(m.website)+'" target="_blank">'+esc(m.website)+'</a>':''}</div>
+    ${m.market_segment ? '<div class="desc"><b>Segment:</b> '+esc(m.market_segment)+'</div>' : ''}
+    ${m.company_description ? '<div class="desc">'+esc(m.company_description)+'</div>' : ''}
+    ${m.outreach_angle ? '<div class="outreach"><div class="outreach-label">Outreach Angle</div>'+esc(m.outreach_angle)+'</div>' : ''}
+    <div style="margin-top:10px">
+      <button class="btn" style="font-size:11px" onclick="toggleEditFields(${m.id})">Edit Fields</button>
+    </div>
+    <div id="editFields" style="display:none;margin-top:10px">
+      ${editField('contact_name', 'Contact Name', m.contact_name, m.id)}
+      ${editField('contact_title', 'Title', m.contact_title, m.id)}
+      ${editField('contact_email', 'Email', m.contact_email, m.id)}
+      ${editField('tel', 'Phone', m.tel, m.id)}
+      ${editField('website', 'Website', m.website, m.id)}
+      ${editField('linkedin', 'LinkedIn', m.linkedin, m.id)}
+      ${editField('hq_location', 'HQ Location', m.hq_location, m.id)}
+      ${editField('country', 'Country', m.country, m.id)}
+      ${editField('company', 'Company', m.company, m.id)}
+      ${editField('market_segment', 'Market Segment', m.market_segment, m.id, true)}
+      ${editField('company_description', 'Description', m.company_description, m.id, true)}
+      ${editField('outreach_angle', 'Outreach Angle', m.outreach_angle, m.id, true)}
+      <div style="margin-top:8px">
+        <button class="btn btn-save" onclick="saveAllFields(${m.id})">Save All Changes</button>
+        <span class="research-status" id="fieldSaveStatus"></span>
+      </div>
+    </div>
+  </div>`;
+
+  // Direct links
+  if (m.linkedin || m.website || email) {
+    html += `<div class="osint-cat"><h3><span class="icon">&#9889;</span> Direct Links</h3><div class="osint-links">
+      ${m.linkedin ? link('LinkedIn Profile', m.linkedin, 'direct-btn') : ''}
+      ${m.website ? link('Website', m.website, 'direct-btn') : ''}
+      ${email ? link('Send Email', 'mailto:'+email, 'direct-btn') : ''}
+    </div></div>`;
+  }
+
+  // Search Engines
+  html += `<div class="osint-cat"><h3><span class="icon">&#128269;</span> Search Engines</h3><div class="osint-links">
+    ${link('Google', 'https://www.google.com/search?q='+nameCompQ, 'search-btn')}
+    ${link('Bing', 'https://www.bing.com/search?q='+nameCompQ, 'search-btn')}
+    ${link('DuckDuckGo', 'https://duckduckgo.com/?q='+nameCompQ, 'search-btn')}
+    ${link('Google News', 'https://news.google.com/search?q='+nameCompQ, 'search-btn')}
+    ${link('Google Images', 'https://www.google.com/search?tbm=isch&q='+nameCompQ, 'search-btn')}
+  </div></div>`;
+
+  // Social
+  html += `<div class="osint-cat"><h3><span class="icon">&#128101;</span> Social &amp; Professional</h3><div class="osint-links">
+    ${link('LinkedIn People', 'https://www.linkedin.com/search/results/people/?keywords='+nameCompQ, 'social-btn')}
+    ${link('LinkedIn Co.', 'https://www.linkedin.com/search/results/companies/?keywords='+companyQ, 'social-btn')}
+    ${link('X / Twitter', 'https://x.com/search?q='+nameCompQ+'&f=user', 'social-btn')}
+    ${link('Facebook', 'https://www.facebook.com/search/people/?q='+nameCompQ, 'social-btn')}
+    ${link('Instagram', 'https://www.google.com/search?q=site:instagram.com+'+nameCompQ, 'social-btn')}
+    ${link('Crunchbase', 'https://www.crunchbase.com/textsearch?q='+companyQ, 'social-btn')}
+  </div></div>`;
+
+  // Email OSINT
+  if (email) {
+    html += `<div class="osint-cat"><h3><span class="icon">&#9993;</span> Email OSINT</h3><div class="osint-links">
+      ${link('HaveIBeenPwned', 'https://haveibeenpwned.com/account/'+emailQ, 'email-btn')}
+      ${link('Hunter.io', 'https://hunter.io/verify/'+emailQ, 'email-btn')}
+      ${link('EmailRep', 'https://emailrep.io/'+emailQ, 'email-btn')}
+      ${link('Google Email', 'https://www.google.com/search?q=%22'+emailQ+'%22', 'email-btn')}
+    </div></div>`;
+  }
+
+  // Domain
+  if (domain) {
+    html += `<div class="osint-cat"><h3><span class="icon">&#127760;</span> Domain &amp; Company</h3><div class="osint-links">
+      ${link('Whois', 'https://www.whois.com/whois/'+domainQ, 'domain-btn')}
+      ${link('DNS', 'https://mxtoolbox.com/SuperTool.aspx?action=dns:'+domainQ, 'domain-btn')}
+      ${link('BuiltWith', 'https://builtwith.com/'+domainQ, 'domain-btn')}
+      ${link('Wayback', 'https://web.archive.org/web/*/'+domainQ, 'domain-btn')}
+      ${link('Shodan', 'https://www.shodan.io/search?query=hostname:'+domainQ, 'domain-btn')}
+      ${link('crt.sh', 'https://crt.sh/?q=%25.'+domainQ, 'domain-btn')}
+    </div></div>`;
+  }
+
+  // Business
+  html += `<div class="osint-cat"><h3><span class="icon">&#127970;</span> Business Registries</h3><div class="osint-links">
+    ${link('OpenCorporates', 'https://opencorporates.com/companies?q='+companyQ, 'search-btn')}
+    ${link('Google Maps', 'https://www.google.com/maps/search/'+companyQ, 'search-btn')}
+    ${link('TripAdvisor', 'https://www.tripadvisor.com/Search?q='+companyQ, 'search-btn')}
+  </div></div>`;
+
+  // Documents
+  html += `<div class="osint-cat"><h3><span class="icon">&#128196;</span> Documents</h3><div class="osint-links">
+    ${link('PDFs', 'https://www.google.com/search?q=%22'+nameCompQ+'%22+filetype:pdf', 'search-btn')}
+    ${link('Docs/XLSX', 'https://www.google.com/search?q=%22'+companyQ+'%22+filetype:xlsx+OR+filetype:docx', 'search-btn')}
+    ${link('Presentations', 'https://www.google.com/search?q=%22'+companyQ+'%22+filetype:pptx+OR+site:slideshare.net', 'search-btn')}
+  </div></div>`;
+
+  // Deep Research section
+  const hasResearch = m.deep_research && m.deep_research.trim().length > 0;
+  const wordCount = hasResearch ? m.deep_research.trim().split(/\s+/).length : 0;
+  html += `<div class="research-section">
+    <div class="research-header" onclick="toggleResearch()">
+      <h3><span class="icon">&#129504;</span> ChatGPT Deep Research
+        <span class="research-badge ${hasResearch?'has-data':''}">${hasResearch?wordCount+' words':'Empty'}</span>
+      </h3>
+      <span class="toggle" id="researchToggle">&#9660;</span>
+    </div>
+    <div class="research-body" id="researchBody">
+      <div class="research-actions">
+        <button class="btn btn-paste" onclick="pasteResearch()">Paste from Clipboard</button>
+        <button class="btn btn-save" onclick="saveResearch(${m.id})">Save</button>
+        <button class="btn" onclick="toggleResearchView()">Preview</button>
+        <button class="btn btn-clear" onclick="clearResearch(${m.id})">Clear</button>
+        <button class="btn" style="background:#7f1d1d;border-color:#ef4444;color:#fca5a5" onclick="exportPDFMember(${m.id})">PDF</button>
+      </div>
+      <div id="researchEdit">
+        <textarea class="research-textarea" id="researchText" placeholder="Paste ChatGPT Deep Research report here...">${esc(m.deep_research||'')}</textarea>
+        <div class="research-wordcount" id="researchWordcount">${hasResearch?wordCount+' words':''}</div>
+      </div>
+      <div id="researchPreview" style="display:none">
+        <div class="research-preview" id="researchPreviewContent"></div>
+      </div>
+      <div class="research-status" id="researchStatus"></div>
+    </div>
+  </div>`;
+
+  document.getElementById('osintContent').innerHTML = html;
+
+  // Auto-open research section if it has data
+  if (hasResearch) { toggleResearch(); }
+}
+
+function toggleResearch() {
+  const body = document.getElementById('researchBody');
+  const toggle = document.getElementById('researchToggle');
+  body.classList.toggle('open');
+  toggle.classList.toggle('open');
+}
+
+function toggleResearchView() {
+  const edit = document.getElementById('researchEdit');
+  const preview = document.getElementById('researchPreview');
+  const text = document.getElementById('researchText').value;
+  if (edit.style.display !== 'none') {
+    edit.style.display = 'none';
+    preview.style.display = 'block';
+    document.getElementById('researchPreviewContent').innerHTML = formatResearch(text);
+  } else {
+    edit.style.display = 'block';
+    preview.style.display = 'none';
+  }
+}
+
+function formatResearch(text) {
+  if (!text) return '<span style="color:var(--muted)">No research data</span>';
+  // Simple markdown-like formatting
+  let html = esc(text);
+  // Headers
+  html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+  html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+  // Bold
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  // Bullets
+  html = html.replace(/^[-•] (.+)$/gm, '&bull; $1');
+  // Blank lines to breaks
+  html = html.replace(/\n\n/g, '<br><br>');
+  html = html.replace(/\n/g, '<br>');
+  return html;
+}
+
+async function pasteResearch() {
+  try {
+    const text = await navigator.clipboard.readText();
+    document.getElementById('researchText').value = text;
+    updateWordcount();
+    showResearchStatus('Pasted from clipboard');
+  } catch(e) {
+    showResearchStatus('Clipboard access denied — use Ctrl+V in the text box');
+  }
+}
+
+async function saveResearch(memberId) {
+  const text = document.getElementById('researchText').value;
+  try {
+    const r = await fetch('/api/member', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({id: memberId, deep_research: text})
+    });
+    if (r.ok) {
+      // Update local data
+      if (selectedIdx >= 0) data[selectedIdx].deep_research = text;
+      showResearchStatus('Saved successfully');
+    } else {
+      showResearchStatus('Save failed: ' + r.statusText);
+    }
+  } catch(e) {
+    showResearchStatus('Save failed: ' + e.message);
+  }
+}
+
+async function clearResearch(memberId) {
+  if (!confirm('Clear deep research for this record?')) return;
+  document.getElementById('researchText').value = '';
+  await saveResearch(memberId);
+}
+
+function updateWordcount() {
+  const text = document.getElementById('researchText').value.trim();
+  const wc = text ? text.split(/\s+/).length : 0;
+  const el = document.getElementById('researchWordcount');
+  if (el) el.textContent = wc ? wc + ' words' : '';
+}
+
+function showResearchStatus(msg) {
+  const el = document.getElementById('researchStatus');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function link(label, url, cls) {
+  return `<a class="osint-btn ${cls||''}" href="${url}" target="_blank" rel="noopener">${label}</a>`;
+}
+
+// Column sort
+document.querySelectorAll('th[data-col]').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.col;
+    if (sortCol===col) sortAsc=!sortAsc; else { sortCol=col; sortAsc=true; }
+    data.sort((a,b) => {
+      const va=(a[col]||'').toLowerCase(), vb=(b[col]||'').toLowerCase();
+      return sortAsc?va.localeCompare(vb):vb.localeCompare(va);
+    });
+    document.querySelectorAll('th .arr').forEach(a=>a.textContent='');
+    th.querySelector('.arr').textContent = sortAsc?' \u25B2':' \u25BC';
+    render();
+  });
+});
+
+function exportCSV() {
+  const hdr = ['Company','Status','Country','Website','HQ Location','Market Segment','Contact Name','Contact Title','Contact Email','LinkedIn','Description','Outreach Angle','Deep Research'];
+  const keys = ['company','member_status','country','website','hq_location','market_segment','contact_name','contact_title','contact_email','linkedin','company_description','outreach_angle','deep_research'];
+  const rows = data.map(m => keys.map(k => '"'+(m[k]||'').replace(/"/g,'""')+'"').join(','));
+  const csv = [hdr.join(','), ...rows].join('\r\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'row_members_export.csv';
+  a.click();
+}
+
+function editField(fieldName, label, value, memberId, isTextarea) {
+  const val = esc(value || '');
+  if (isTextarea) {
+    return `<div class="fg" style="margin-bottom:8px">
+      <label style="font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.6px;font-weight:600">${label}</label>
+      <textarea class="research-textarea" data-field="${fieldName}" style="min-height:60px;font-size:11px">${val}</textarea>
+    </div>`;
+  }
+  return `<div class="fg" style="margin-bottom:6px">
+    <label style="font-size:10px;text-transform:uppercase;color:var(--muted);letter-spacing:.6px;font-weight:600">${label}</label>
+    <input type="text" data-field="${fieldName}" value="${val}" style="width:100%;font-size:11px;padding:6px 8px">
+  </div>`;
+}
+
+function toggleEditFields() {
+  const el = document.getElementById('editFields');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function saveAllFields(memberId) {
+  const fields = document.querySelectorAll('#editFields [data-field]');
+  const payload = { id: memberId };
+  fields.forEach(el => {
+    payload[el.dataset.field] = el.value;
+  });
+  try {
+    const r = await fetch('/api/member', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      credentials: 'include',
+      body: JSON.stringify(payload)
+    });
+    if (r.ok) {
+      const result = await r.json();
+      // Update local data
+      if (selectedIdx >= 0) {
+        Object.keys(payload).forEach(k => {
+          if (k !== 'id') data[selectedIdx][k] = payload[k];
+        });
+        render();
+      }
+      const el = document.getElementById('fieldSaveStatus');
+      el.textContent = 'Saved ' + (result.updated || []).length + ' fields';
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3000);
+    }
+  } catch(e) {
+    const el = document.getElementById('fieldSaveStatus');
+    el.textContent = 'Save failed: ' + e.message;
+    el.classList.add('show');
+  }
+}
+
+// ── Import CSV ──
+let _importFile = null;
+
+function openImportModal() {
+  _importFile = null;
+  document.getElementById('csvFile').value = '';
+  document.getElementById('fileName').textContent = '';
+  document.getElementById('importBtn').disabled = true;
+  document.getElementById('importStatus').className = 'import-status';
+  document.getElementById('importStatus').textContent = '';
+  document.getElementById('importModal').classList.add('open');
+}
+function closeImportModal() {
+  document.getElementById('importModal').classList.remove('open');
+}
+
+document.getElementById('csvFile').addEventListener('change', function(e) {
+  _importFile = e.target.files[0];
+  if (_importFile) {
+    document.getElementById('fileName').textContent = _importFile.name + ' (' + (_importFile.size/1024).toFixed(1) + ' KB)';
+    document.getElementById('importBtn').disabled = false;
+  }
+});
+
+// Drag and drop
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.csv')) {
+    _importFile = file;
+    document.getElementById('fileName').textContent = file.name + ' (' + (file.size/1024).toFixed(1) + ' KB)';
+    document.getElementById('importBtn').disabled = false;
+  }
+});
+
+async function doImport() {
+  if (!_importFile) return;
+  const mode = document.getElementById('importMode').value;
+  const statusEl = document.getElementById('importStatus');
+  const btn = document.getElementById('importBtn');
+
+  if (mode === 'replace' && !confirm('This will DELETE all existing records and replace with the CSV data. Continue?')) return;
+
+  btn.disabled = true;
+  btn.textContent = 'Importing...';
+  statusEl.className = 'import-status';
+
+  const form = new FormData();
+  form.append('file', _importFile);
+  form.append('mode', mode);
+
+  try {
+    const r = await fetch('/api/import-csv', { method: 'POST', body: form });
+    const result = await r.json();
+    if (r.ok && result.ok) {
+      statusEl.className = 'import-status success';
+      statusEl.textContent = `Imported ${result.inserted} records` + (result.skipped ? ` (${result.skipped} skipped — missing Company)` : '') + `. Mode: ${result.mode}`;
+      search(); // Refresh table
+      loadFilters(); // Refresh filters
+    } else {
+      statusEl.className = 'import-status error';
+      statusEl.textContent = 'Error: ' + (result.error || 'Import failed');
+    }
+  } catch(e) {
+    statusEl.className = 'import-status error';
+    statusEl.textContent = 'Error: ' + e.message;
+  }
+  btn.disabled = false;
+  btn.textContent = 'Import';
+}
+
+function exportPDF() {
+  window.open('/api/export-pdf?all=1', '_blank');
+}
+function exportPDFMember(id) {
+  window.open('/api/export-pdf?id='+id, '_blank');
+}
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('closed'); }
+function esc(s){if(!s)return'';const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+document.addEventListener('keydown', e => {
+  if (e.key==='Escape') { document.getElementById('search').value=''; search(); }
+  if (e.key==='/' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA') { e.preventDefault(); document.getElementById('search').focus(); }
+});
+document.addEventListener('input', e => { if (e.target.id==='researchText') updateWordcount(); });
+
+let _t;
+document.getElementById('search').addEventListener('input', ()=>{ clearTimeout(_t); _t=setTimeout(search,150); });
+document.querySelectorAll('select').forEach(s=>s.addEventListener('change',search));
+
+loadFilters();
+search();
+</script>
+</body>
+</html>

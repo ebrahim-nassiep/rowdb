@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv
+
+# Secrets
+.env
+
+# Cache / logs
+.osint_cache.json
+osint_log.json
+
+# macOS
+.DS_Store
+
+# Claude Code
+.claude/
+.continues-handoff.md
+
+# Data exports (generated)
+updated_members_export.csv
+updated_rows.csv
+members_data.json
