@@ -307,10 +307,11 @@ def api_search():
         sql += """ AND (
             company LIKE ? OR contact_name LIKE ? OR contact_email LIKE ? OR
             market_segment LIKE ? OR company_description LIKE ? OR
-            contact_title LIKE ? OR country LIKE ? OR hq_location LIKE ?
+            contact_title LIKE ? OR country LIKE ? OR hq_location LIKE ? OR
+            linkedin LIKE ?
         )"""
         like = f"%{q}%"
-        params.extend([like] * 8)
+        params.extend([like] * 9)
     if country:
         sql += " AND country = ?"
         params.append(country)

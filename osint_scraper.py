@@ -827,6 +827,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Show what would be done without updating")
     parser.add_argument("--all-fields", action="store_true", help="Process records missing ANY field (not just all empty)")
     parser.add_argument("--no-cache", action="store_true", help="Ignore cached search results")
+    parser.add_argument("--segment", type=str, default="", help="Filter by market_segment (e.g. 'DMC / Tourism')")
     args = parser.parse_args()
 
     # Load search cache
@@ -839,6 +840,12 @@ def main():
 
     if args.id:
         rows = conn.execute("SELECT * FROM members WHERE id = ?", (args.id,)).fetchall()
+    elif args.segment:
+        rows = conn.execute("""
+            SELECT * FROM members WHERE market_segment = ?
+            AND (contact_email = '' OR contact_email IS NULL)
+            ORDER BY company
+        """, (args.segment,)).fetchall()
     elif args.all_fields:
         # Records missing at least one key field
         rows = conn.execute("""

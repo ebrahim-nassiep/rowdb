@@ -245,6 +245,7 @@ tr.sel td{background:var(--selected)}
         <th data-col="contact_name">Contact<span class="arr"></span></th>
         <th data-col="contact_title">Title<span class="arr"></span></th>
         <th data-col="contact_email">Email<span class="arr"></span></th>
+        <th data-col="linkedin">LinkedIn<span class="arr"></span></th>
         <th data-col="website">Website<span class="arr"></span></th>
       </tr></thead>
       <tbody id="tbody"></tbody>
@@ -455,7 +456,7 @@ function fillSel(id, vals) {
 
 function render() {
   const t = document.getElementById('tbody');
-  if (!data.length) { t.innerHTML='<tr><td colspan="8" class="empty">No results</td></tr>'; return; }
+  if (!data.length) { t.innerHTML='<tr><td colspan="9" class="empty">No results</td></tr>'; return; }
   t.innerHTML = data.map((m,i) => `
     <tr onclick="selectRow(${i})" class="${i===selectedIdx?'sel':''}">
       <td><b>${esc(m.company)}</b></td>
@@ -465,6 +466,7 @@ function render() {
       <td>${esc(m.contact_name)}</td>
       <td>${esc(m.contact_title)}</td>
       <td>${m.contact_email?'<a href="mailto:'+esc(m.contact_email)+'">'+esc(m.contact_email)+'</a>':''}</td>
+      <td>${m.linkedin?'<a href="'+esc(m.linkedin)+'" target="_blank">'+esc(m.linkedin).replace(/https?:\/\/(www\.)?linkedin\.com\//,'')+'</a>':''}</td>
       <td>${m.website?'<a href="'+esc(m.website)+'" target="_blank">'+esc(m.website).replace(/https?:\/\//,'')+'</a>':''}</td>
     </tr>`).join('');
 }
